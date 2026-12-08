@@ -1,9 +1,11 @@
-# BJJ Position Recognition — Project Spec
+# bjj-vision-ai — Project Spec
 
 Single source of truth. Start every new session by pointing Claude at this file.
 
 ## Goal
-Upload a grappling video, get back a timeline of positions plus time-in-position stats.
+Upload a no-gi roll, get back: which positions I was in and for how long, which attacks I did
+(attempt / finished / defended), and an auto-cut highlight reel. Also a portfolio project:
+code quality, README and demos matter.
 
 ## Pipeline (module per stage)
 | Stage | Module | In -> Out |
@@ -16,6 +18,8 @@ Upload a grappling video, get back a timeline of positions plus time-in-position
 | 5. End to end | `src/bjjvision/pipeline.py` | video -> timeline dict/JSON |
 | 5b. Review | `src/bjjvision/review.py` | video + stitched keypoints + timeline -> `<clip>_review.mp4` (A blue, B orange, label overlay) |
 | 6. UI | `app.py` | Gradio upload page around the pipeline |
+| Tools | `src/bjjvision/inventory.py` | video folder -> `data/inventory.csv` (ffprobe metadata + columns to fill in) |
+| Tools | `src/bjjvision/feasibility.py` | stitched keypoints CSVs -> Week 1 go/no-go table |
 
 Shared constants (labels, keypoint names, thresholds) live in `src/bjjvision/config.py` only.
 
@@ -61,8 +65,16 @@ Known limitations:
 ## Milestones
 - [x] M1: pose + tracking on one clip, review quality summary
 - [x] M2: baseline classifier on public dataset (ViCoS BJJ: public download, CC BY-NC-SA 4.0)
-- [ ] M3: smoothing + timeline on real predictions
+- [ ] Week 1 gate: 5 varied clips (incl. a scramble) through `notebooks/01_week1_check.ipynb`.
+  Go if every clip has both athletes detected > 85% (real detections, not interpolated),
+  <= 3 ID swaps/min, mean keypoint conf > 0.5 (`python -m bjjvision.feasibility`)
+- [ ] M3: track "me" (click on first frame + appearance check against ID swaps), smoothing,
+  timeline + time-in-position stats on real predictions
 - [ ] M4: Gradio upload UI
+- [ ] M5: transitions (sweeps, passes, back takes) -> event scoring -> ffmpeg highlight reel
+  with text overlays
+- [ ] M6: attack detection: sequence model (ST-GCN or small transformer) on 1-3 s keypoint
+  windows, trained on own labelled rolls
 
 ## Rules
 - Train/test split by match (`match_id`), never by frame. train.py cross-validates
@@ -71,9 +83,22 @@ Known limitations:
 - Never paste video or frames into chat; share metrics and small samples only
 - `data/` and `models/` are gitignored
 
+- Never commit raw video, frames or weights. Publish only keypoints and labels, and only with
+  the athletes' permission (tracked in the `permission` column of `data/inventory.csv`)
+
+## Decisions
+- No-gi first.
+- GPU work (pose estimation) runs in free Colab; everything else runs on CPU from cached
+  keypoints.
+- Position classifier is pre-trained on ViCoS, then fine-tuned on own footage.
+- Labelling: pre-label positions with the ViCoS model and correct low-confidence segments
+  (active learning); label attacks as time segments in Label Studio.
+- Footage: own rolls plus teammates' and comp footage, no labels yet. 107 hand-labelled
+  frames from an older 7-min roll (9 coarse classes, Label Studio export) are kept locally in
+  `data/legacy_roll1/` (not the same clip as `data/roll1.mp4`).
+
 ## Open decisions
-- Footage scope: own fixed-camera footage only, or arbitrary uploads?
-- Gi, no-gi, or both?
+- Footage scope for the app: own fixed-camera footage only, or arbitrary uploads?
 
 ## Status log
 - 2026-10-07: scaffold created. features, smooth, train and the keypoints->timeline path
@@ -149,3 +174,10 @@ Known limitations:
   `bjjvision.pipeline --me A|B` flips labels with swap_label so they read from the user's side;
   timeline gains "me"; review video marks that athlete "(you)". Model unchanged. 29 tests pass.
   For M4: let the user click themselves on the first frame instead of choosing A/B.
+- 2026-12-08: prototype moved into the bjj-vision-ai repo as package `bjjvision` (src layout;
+  was `bjj/`), old `*_v` folders and the ResNet frame classifier removed. Added
+  `bjjvision.inventory` (ffprobe -> CSV, merges with hand-filled columns) and
+  `bjjvision.feasibility` (Week 1 gate) + `notebooks/01_week1_check.ipynb` (Colab GPU).
+  roll1 (20 s) against the gate: both athletes 58% from real detections (76% incl.
+  interpolation), kp conf 0.71 -> NO-GO on that clip alone. 37 tests pass.
+  Next: run the 5-clip Week 1 check in Colab with yolo and rtmo.
