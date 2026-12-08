@@ -1,0 +1,18 @@
+# Core (CPU, runs from cached keypoints)
+numpy
+pandas
+scikit-learn
+joblib
+
+# Pose estimation + tracking (pulls in torch; run on Colab GPU)
+ultralytics
+opencv-python
+rtmlib           # optional RTMO backend: --backend rtmo
+onnxruntime
+
+# UI
+gradio
+
+# Dev
+pytest
+ruff
