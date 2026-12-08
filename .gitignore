@@ -1,6 +1,26 @@
+# Environments
 venv/
+.venv/
+
+# Python caches
 __pycache__/
 *.pyc
+.pytest_cache/
+.ruff_cache/
+*.egg-info/
 
-data_v/extracted_frames/
-data_v/raw_videos/
+# Data and models: never commit video, frames or weights
+data/*
+!data/.gitkeep
+models/*
+!models/.gitkeep
+*.pt
+*.pth
+*.onnx
+*.mp4
+*.mov
+*.mkv
+*.avi
+
+# Notebooks: checkpoints only
+.ipynb_checkpoints/
